@@ -179,7 +179,7 @@ if (isBrowser) {
                     setInterval(async () => {
                         const points = await search(false, 1, 1, false, true);
                         await db.read();
-                        if (db.data.pointsHistory.length > 7) {
+                        if (db.data.pointsHistory.length >= 7) {
                             db.data.pointsHistory.shift();
                         }
                         db.data.pointsHistory.push({ timestamp: Date.now(), points });
@@ -190,7 +190,7 @@ if (isBrowser) {
 
                 }
             }
-        }, ENV === "development" ? 1000 : initialTimes.next4AM - initialTimes.currentTime);
+        }, ENV === "development" ? 1000 * 60 * 5 : initialTimes.next4AM - initialTimes.currentTime);
 
     }
 
