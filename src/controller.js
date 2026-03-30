@@ -190,7 +190,7 @@ if (isBrowser) {
 
                 }
             }
-        }, ENV === "development" ? 1000 * 60 * 5 : initialTimes.next4AM - initialTimes.currentTime);
+        }, ENV === "development" ? 1000 * 60 : initialTimes.next4AM - initialTimes.currentTime);
 
     }
 
