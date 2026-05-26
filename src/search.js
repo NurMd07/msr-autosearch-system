@@ -110,108 +110,118 @@ async function setupPage(page) {
 
 
 export default async (isMobile = true, iterationCount, maxIteration, isBrowser = false, isCheckPoints = false) => {
-    const browser = await puppeteer.launch({
-        executablePath: `${CHROMIUM_PATH}`,
-        headless: false,
-        userDataDir: './puppeteer-data', // persistent profile
-        args: ['--no-sandbox', '--disable-dev-shm-usage', `--window-size=${isMobile ? onePlusNord4.viewport.width : 600},${isMobile ? onePlusNord4.viewport.height : 400}`],
-    });
-
-    // Apply to already-open pages (startup)
-    const pages = await browser.pages();
-
-    if (isMobile) {
-        for (const page of pages) {
-            await setupPage(page);
-        }
-
-        // Apply to any new page/tab that gets created later
-        browser.on('targetcreated', async target => {
-            if (target.type() !== 'page') return;
-            try {
-                // target.page() may be null for a short time; retry briefly
-                let page = null;
-                for (let i = 0; i < 10 && !page; i++) {
-                    page = await target.page();
-                    if (!page) await new Promise(r => setTimeout(r, 50));
-                }
-                if (page) await setupPage(page);
-            } catch (e) {
-                // ignore
-            }
+    let browser;
+    try {
+        browser = await puppeteer.launch({
+            executablePath: `${CHROMIUM_PATH}`,
+            headless: false,
+            userDataDir: './puppeteer-data', // persistent profile
+            args: ['--no-sandbox', '--disable-dev-shm-usage', `--window-size=${isMobile ? onePlusNord4.viewport.width : 600},${isMobile ? onePlusNord4.viewport.height : 400}`],
         });
-    }
 
-    if (isBrowser) {
-        return
-    };
+        // Apply to already-open pages (startup)
+        const pages = await browser.pages();
 
-    if (isCheckPoints) {
-        const page = await browser.newPage();
-        await page.goto(`https://rewards.bing.com/`, { waitUntil: 'networkidle2' });
-        const points = await page.$eval(
-            'p.pointsValue',
-            el => el.textContent.trim()
-        );
-        await browser.close();
-        return points;
-    }
-
-    async function startSearch(initialSearchNo, maxSearchNo, minDelay, MaxDelay) {
-
-        if (initialSearchNo === maxSearchNo) {
-            return;
-        }
-
-        console.log(`\n 🔎 Search No.${initialSearchNo + 1}`);
-
-        const page = await browser.newPage();   // open new tab/page
         if (isMobile) {
-            await setupPage(page);                  // apply your mobile setup
+            for (const page of pages) {
+                await setupPage(page);
+            }
+
+            // Apply to any new page/tab that gets created later
+            browser.on('targetcreated', async target => {
+                if (target.type() !== 'page') return;
+                try {
+                    // target.page() may be null for a short time; retry briefly
+                    let page = null;
+                    for (let i = 0; i < 10 && !page; i++) {
+                        page = await target.page();
+                        if (!page) await new Promise(r => setTimeout(r, 50));
+                    }
+                    if (page) await setupPage(page);
+                } catch (e) {
+                    // ignore
+                }
+            });
         }
 
-        const random_word = words[Math.floor(Math.random() * words.length)];
+        if (isBrowser) {
+            return
+        };
 
-        await page.goto(`https://www.bing.com/search?q=${random_word}&form=QBLH&sp=-1&lq=0&pq=ssd&sc=12-3&qs=n`, { waitUntil: 'domcontentloaded' });
-        let random_wait;
-        if (ENV === "production") {
-            random_wait = Math.round((Math.random() * (MAX_SEARCH_DELAY_SEC - MIN_SEARCH_DELAY_SEC)) + MIN_SEARCH_DELAY_SEC); // in seconds
-        } else {
-            random_wait = SEARCH_WAIT_SEC_DEV; // in seconds for faster testing
-        }
-        console.log(`   ⌛ Waiting for ${Math.trunc(random_wait)} seconds before closing the tab...`);
-
-        await new Promise(resolve => setTimeout(resolve, random_wait * 1000));
-
-        await page.close();
-
-        console.log('   ☑️  Search Completed - tab closed.');
-
-        if (initialSearchNo + 1 < maxSearchNo) {
-            console.log('\nWaiting a bit before next search...');
-            await new Promise(resolve => setTimeout(resolve, ((Math.random() * 3 + 1) * 1000)));
-        } else {
-            console.log('\nAll searches completed. Exiting...\n');
+        if (isCheckPoints) {
+            const page = await browser.newPage();
+            await page.goto(`https://rewards.bing.com/`, { waitUntil: 'networkidle2' });
+            const points = await page.$eval(
+                'p.pointsValue',
+                el => el.textContent.trim()
+            );
+            await browser.close();
+            return points;
         }
 
-        initialSearchNo++;
+        async function startSearch(initialSearchNo, maxSearchNo, minDelay, MaxDelay) {
 
-        await startSearch(initialSearchNo, maxSearchNo, minDelay, MaxDelay);                     // repeat
+            if (initialSearchNo === maxSearchNo) {
+                return;
+            }
 
+            console.log(`\n 🔎 Search No.${initialSearchNo + 1}`);
+
+            const page = await browser.newPage();   // open new tab/page
+            if (isMobile) {
+                await setupPage(page);                  // apply your mobile setup
+            }
+
+            const random_word = words[Math.floor(Math.random() * words.length)];
+
+            await page.goto(`https://www.bing.com/search?q=${random_word}&form=QBLH&sp=-1&lq=0&pq=ssd&sc=12-3&qs=n`, { waitUntil: 'domcontentloaded' });
+            let random_wait;
+            if (ENV === "production") {
+                random_wait = Math.round((Math.random() * (MAX_SEARCH_DELAY_SEC - MIN_SEARCH_DELAY_SEC)) + MIN_SEARCH_DELAY_SEC); // in seconds
+            } else {
+                random_wait = SEARCH_WAIT_SEC_DEV; // in seconds for faster testing
+            }
+            console.log(`   ⌛ Waiting for ${Math.trunc(random_wait)} seconds before closing the tab...`);
+
+            await new Promise(resolve => setTimeout(resolve, random_wait * 1000));
+
+            await page.close();
+
+            console.log('   ☑️  Search Completed - tab closed.');
+
+            if (initialSearchNo + 1 < maxSearchNo) {
+                console.log('\nWaiting a bit before next search...');
+                await new Promise(resolve => setTimeout(resolve, ((Math.random() * 3 + 1) * 1000)));
+            } else {
+                console.log('\nAll searches completed. Exiting...\n');
+            }
+
+            initialSearchNo++;
+
+            await startSearch(initialSearchNo, maxSearchNo, minDelay, MaxDelay);                     // repeat
+
+        }
+        if (iterationCount && iterationCount <= 1) {
+            console.log(`\nPlatform - ${isMobile ? "Mobile" : "Desktop"} Browser\n`);
+        }
+        await new Promise(resolve => setTimeout(resolve, 1000));
+
+        const maxSearches = Math.floor(MAX_POINTS_PER_ITERATION / POINTS_PER_SEARCH) + RANDOM_MAX_SEARCHES_OFFSET;
+        const minSearches = Math.floor(MAX_POINTS_PER_ITERATION / POINTS_PER_SEARCH);
+        const maxSearchesRandom = Math.round((Math.random() * (maxSearches - minSearches)) + minSearches);
+
+        console.log(`✅ Starting searches ♾️  Iteration - ${iterationCount} of ${maxIteration} (Max Searches: ${maxSearchesRandom})`);
+
+        await startSearch(0, maxSearchesRandom, MIN_SEARCH_DELAY_SEC, MAX_SEARCH_DELAY_SEC, iterationCount); // initial search
+
+
+    } catch (error) {
+
+        console.error(error);
+    } finally {
+        // This guarantees the browser closes EVEN IF the code above crashes
+        if (browser) {
+            await browser.close();
+        }
     }
-    if (iterationCount && iterationCount <= 1) {
-        console.log(`\nPlatform - ${isMobile ? "Mobile" : "Desktop"} Browser\n`);
-    }
-    await new Promise(resolve => setTimeout(resolve, 1000));
-
-    const maxSearches = Math.floor(MAX_POINTS_PER_ITERATION / POINTS_PER_SEARCH) + RANDOM_MAX_SEARCHES_OFFSET;
-    const minSearches = Math.floor(MAX_POINTS_PER_ITERATION / POINTS_PER_SEARCH);
-    const maxSearchesRandom = Math.round((Math.random() * (maxSearches - minSearches)) + minSearches);
-
-    console.log(`✅ Starting searches ♾️  Iteration - ${iterationCount} of ${maxIteration} (Max Searches: ${maxSearchesRandom})`);
-
-    await startSearch(0, maxSearchesRandom, MIN_SEARCH_DELAY_SEC, MAX_SEARCH_DELAY_SEC, iterationCount); // initial search
-
-    browser.close();
-
 };
