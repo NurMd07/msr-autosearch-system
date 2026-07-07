@@ -145,7 +145,8 @@ export default async (isMobile = true, iterationCount, maxIteration, isBrowser =
         }
 
         if (isBrowser) {
-            return
+            
+            return;
         };
 
         if (isCheckPoints) {
@@ -220,7 +221,7 @@ export default async (isMobile = true, iterationCount, maxIteration, isBrowser =
         console.error(error);
     } finally {
         // This guarantees the browser closes EVEN IF the code above crashes
-        if (browser) {
+        if (browser && !isBrowser) {
             await browser.close();
         }
     }

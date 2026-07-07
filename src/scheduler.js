@@ -23,11 +23,12 @@ const isBrowser = 'browser' in argv;
 const isMobile = 'mobile' in argv;
 
 const HOST = process.env.HOST || 'localhost';
-
+console.log(argv, isBrowser, isMobile);
 
 if (isBrowser) {
     console.log(`\n🚀 Running in Browser Mode - ${isMobile ? "Mobile" : "Desktop"}\n`);
-    console.log(isBrowser, isMobile);
+
+   
     await search(isMobile, 0, 0, isBrowser);
 } else {
 
