@@ -1,13 +1,11 @@
 
 const resetTime = document.querySelector('.schedule .reset-time-value');
 const randomTime1 = document.querySelector('.schedule .random-time1-value');
-const randomTime2 = document.querySelector('.schedule .random-time2-value');
+
 const completionTime = document.querySelector('.schedule .completion-time-value');
 const randomTime1Platform = document.querySelector('.schedule .random-time1-platform');
-const randomTime2Platform = document.querySelector('.schedule .random-time2-platform');
-const mobileRunning = document.querySelector('.mobile-content-running');
-const mobileCompleted = document.querySelector('.mobile-content-completed');
-const mobileSchedule = document.querySelector('.mobile-content-schedule');
+
+
 const pcRunning = document.querySelector('.pc-content-running');
 const pcCompleted = document.querySelector('.pc-content-completed');
 const pcSchedule = document.querySelector('.pc-content-schedule');
@@ -64,8 +62,8 @@ async function getData() {
         if (hasData(data.data.schedule)) {
             resetTime.innerHTML = `${dayjs(data.data.schedule.resetTime).tz("America/New_York").format('D MMM h:mm A')}  ⌚`;
             randomTime1.innerHTML = `<span class="text-[0.65rem] text-gray-400 me-3">(${timeLeft(data.data.schedule.randomTime1)} Hours Left)</span> ${dayjs(data.data.schedule.randomTime1).tz("America/New_York").format('D MMM h:mm A')} `;
-            randomTime2.innerHTML = `<span class="text-[0.65rem] text-gray-400 me-3">(${timeLeft(data.data.schedule.randomTime2)} Hours Left)</span> ${dayjs(data.data.schedule.randomTime2).tz("America/New_York").format('D MMM h:mm A')}`;
-            completionTime.innerText = `🚀 ${data.data.schedule.completionTime / 1000 / 60} minutes`;
+         
+            completionTime.innerText = `🚀 ${Math.round(data.data.schedule.completionTime / 1000 / 60)} minutes`;
         } else {
             resetTime.innerHTML = `${dayjs(data.data.status.firstRunTime).tz("America/New_York").format('D MMM h:mm A')}  ⌚`;
         }
@@ -73,81 +71,19 @@ async function getData() {
         msrId.innerText = `${data.data.id}`;
         if (hasData(data.data.progress1)) {
 
-            if (data.data.progress1.randomTime1IsMobile) {
-                randomTime1Platform.innerText = `(Mobile)`;
-                randomTime2Platform.innerText = `(PC)`;
-                mobileRunning.innerText = data.data.progress1.randomTime1Running ? '✅' : '❌';
-                mobileCompleted.innerText = data.data.progress1.randomTime1Completed ? '✅' : '❌';
-
-                if (hasData(data.data.progress2)) {
-                    pcRunning.innerText = data.data.progress2.randomTime2Running ? '✅' : '❌';
-                    pcCompleted.innerText = data.data.progress2.randomTime2Completed ? '✅' : '❌';
-
-                } else {
-                    pcRunning.innerText = '➖';
-                    pcCompleted.innerText = '➖';
-
-                }
-                mobileSchedule.innerText = `${dayjs(data.data.schedule.randomTime1).tz("America/New_York").format('D MMM h:mm A')}`;
-                pcSchedule.innerText = `${dayjs(data.data.schedule.randomTime2).tz("America/New_York").format('D MMM h:mm A')}`;
-            } else {
                 randomTime1Platform.innerText = `(PC)`;
-                randomTime2Platform.innerText = `(Mobile)`;
-                if (hasData(data.data.progress2)) {
-                    mobileRunning.innerText = data.data.progress2.randomTime2Running ? '✅' : '❌';
-                    mobileCompleted.innerText = data.data.progress2.randomTime2Completed ? '✅' : '❌';
-
-                } else {
-                    mobileRunning.innerText = '➖';
-                    mobileCompleted.innerText = '➖';
-
-                }
-                pcRunning.innerText = data.data.progress1.randomTime1Running ? '✅' : '❌';
-                pcCompleted.innerText = data.data.progress1.randomTime1Completed ? '✅' : '❌';
-                mobileSchedule.innerText = `${dayjs(data.data.schedule.randomTime2).tz("America/New_York").format('D MMM h:mm A')}`;
-                pcSchedule.innerText = `${dayjs(data.data.schedule.randomTime1).tz("America/New_York").format('D MMM h:mm A')}`;
-            }
-
-        } else if (hasData(data.data.progress2)) {
-            if (data.data.progress2.randomTime2IsMobile) {
-                randomTime2Platform.innerText = `(Mobile)`;
-                randomTime1Platform.innerText = `(PC)`;
-                mobileRunning.innerText = data.data.progress2.randomTime2Running ? '✅' : '❌';
-                mobileCompleted.innerText = data.data.progress2.randomTime2Completed ? '✅' : '❌';
-
-                if (hasData(data.data.progress1)) {
-                    pcRunning.innerText = data.data.progress1.randomTime1Running ? '✅' : '❌';
+                 pcRunning.innerText = data.data.progress1.randomTime1Running ? '✅' : '❌';
                     pcCompleted.innerText = data.data.progress1.randomTime1Completed ? '✅' : '❌';
-                    pcSchedule.innerText = '🕒';
-                } else {
-                    pcRunning.innerText = '➖';
-                    pcCompleted.innerText = '➖';
-
-                }
-                mobileSchedule.innerText = `${dayjs(data.data.schedule.randomTime2).tz("America/New_York").format('D MMM h:mm A')}`;
+            
+    
                 pcSchedule.innerText = `${dayjs(data.data.schedule.randomTime1).tz("America/New_York").format('D MMM h:mm A')}`;
-            } else {
-                randomTime2Platform.innerText = `(PC)`;
-                randomTime1Platform.innerText = `(Mobile)`;
-                if (hasData(data.data.progress1)) {
-                    mobileRunning.innerText = data.data.progress1.randomTime2Running ? '✅' : '❌';
-                    mobileCompleted.innerText = data.data.progress1.randomTime2Completed ? '✅' : '❌';
+      
 
-                } else {
-                    mobileRunning.innerText = '➖';
-                    mobileCompleted.innerText = '➖';
-                }
-                pcRunning.innerText = data.data.progress2.randomTime2Running ? '✅' : '❌';
-                pcCompleted.innerText = data.data.progress2.randomTime2Completed ? '✅' : '❌';
-                mobileSchedule.innerText = `${dayjs(data.data.schedule.randomTime1).tz("America/New_York").format('D MMM h:mm A')}`;
-                pcSchedule.innerText = `${dayjs(data.data.schedule.randomTime2).tz("America/New_York").format('D MMM h:mm A')}`;
-            }
         } else {
-            mobileRunning.innerText = '➖';
-            mobileCompleted.innerText = '➖';
+      
             if (hasData(data.data.schedule)) {
-                mobileSchedule.innerText = `${dayjs(data.data.schedule.randomTime1).tz("America/New_York").format('D MMM h:mm A')}`;
-                pcSchedule.innerText = `${dayjs(data.data.schedule.randomTime2).tz("America/New_York").format('D MMM h:mm A')}`;
+             
+                pcSchedule.innerText = `${dayjs(data.data.schedule.randomTime1).tz("America/New_York").format('D MMM h:mm A')}`;
             }
             pcRunning.innerText = '➖';
             pcCompleted.innerText = '➖';

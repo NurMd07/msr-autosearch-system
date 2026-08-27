@@ -2,7 +2,7 @@ import puppeteer from 'puppeteer-extra';
 import StealthPlugin from 'puppeteer-extra-plugin-stealth';
 puppeteer.use(StealthPlugin());
 
-import words from './words.json' with { type: 'json' };
+import questions from './questions.json' with { type: 'json' };
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -28,133 +28,33 @@ const POINTS_PER_SEARCH = Number(process.env.POINTS_PER_SEARCH) || 5;
 const RANDOM_MAX_SEARCHES_OFFSET = Number(process.env.RANDOM_MAX_SEARCHES_OFFSET) || 1;
 const SEARCH_WAIT_SEC_DEV = Number(process.env.SEARCH_WAIT_SEC_DEV) || 1;
 
-const onePlusNord4 = {
-    name: 'OnePlus Nord 4',
-    userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Mobile Safari/537.36',
-    viewport: { width: 355, height: 793, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true, isLandscape: false },
-    vendor: 'Google Inc.',
-    platform: 'Linux armv8l',
-    appVersion: '5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Mobile Safari/537.36',
-    maxTouchPoints: 5,
-    hardwareConcurrency: 8,
-    deviceMemory: 8,
-    gpuVendor: 'Qualcomm',
-    gpuModel: 'Adreno (TM) 732',
-}
-
-async function setupPage(page) {
-    try {
-
-        // fallback: set UA + viewport + CDP touch emulation
-
-        await page.setUserAgent(onePlusNord4.userAgent);
-        await page.setViewport(onePlusNord4.viewport);
-        const client = await page.target().createCDPSession();
-        await client.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: onePlusNord4.maxTouchPoints });
 
 
-        // Always set Network UA override too (CDP-level)
-        try {
-            const client = await page.target().createCDPSession();
-            await client.send('Network.setUserAgentOverride', { userAgent: onePlusNord4.userAgent });
-            // ensure touch emulation present too
-            await client.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: onePlusNord4.maxTouchPoints });
-        } catch (e) {
-            // ignore if not possible
-        }
-
-        await page.evaluateOnNewDocument((onePlusNord4) => {
-            try {
-                // identity & UA
-                Object.defineProperty(navigator, 'userAgent', {
-                    get: () => onePlusNord4.userAgent,
-                    configurable: true
-                });
-                Object.defineProperty(navigator, 'platform', { get: () => onePlusNord4.platform, configurable: true });
-                Object.defineProperty(navigator, 'vendor', { get: () => onePlusNord4.vendor, configurable: true });
-                Object.defineProperty(navigator, 'appVersion', { get: () => onePlusNord4.appVersion, configurable: true });
-                // touch & hardware
-                Object.defineProperty(navigator, 'maxTouchPoints', { get: () => onePlusNord4.maxTouchPoints, configurable: true });
-                Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => onePlusNord4.hardwareConcurrency, configurable: true });
-                Object.defineProperty(navigator, 'deviceMemory', { get: () => onePlusNord4.deviceMemory, configurable: true });
-                // webdriver
-                try { Object.defineProperty(navigator, 'webdriver', { get: () => false, configurable: true }); } catch (e) { }
-
-                // WebGL getParameter override for unmasked vendor/renderer
-                try {
-                    const proto = WebGLRenderingContext && WebGLRenderingContext.prototype;
-                    if (proto && proto.getParameter) {
-                        const original = proto.getParameter;
-                        proto.getParameter = function (p) {
-                            if (p === 37445) return onePlusNord4.gpuVendor;
-                            if (p === 37446) return onePlusNord4.gpuModel;
-
-                            return original.call(this, p);
-                        };
-                    }
-                } catch (e) { }
-            } catch (err) {
-                // swallow
-            }
-        }, onePlusNord4);
-
-        // Optional: intercept new windows opened from this page and ensure they get set up as well
-        page.on('popup', async popup => {
-            try { await setupPage(popup); } catch (e) { }
-        });
-
-    } catch (err) {
-        console.warn('setupPage failed:', err.message || err);
-    }
-}
-
-
-export default async (isMobile = true, iterationCount, maxIteration, isBrowser = false, isCheckPoints = false) => {
+export default async (iterationCount, maxIteration, isBrowser = false, isCheckPoints = false) => {
     let browser;
     try {
         browser = await puppeteer.launch({
             executablePath: `${CHROMIUM_PATH}`,
             headless: false,
             userDataDir: './puppeteer-data', // persistent profile
-            args: ['--no-sandbox', '--disable-dev-shm-usage', `--window-size=${isMobile ? onePlusNord4.viewport.width : 600},${isMobile ? onePlusNord4.viewport.height : 400}`],
+            args: ['--no-sandbox', '--disable-dev-shm-usage', `--window-size=600,400`],
         });
 
         // Apply to already-open pages (startup)
         const pages = await browser.pages();
 
-        if (isMobile) {
-            for (const page of pages) {
-                await setupPage(page);
-            }
-
-            // Apply to any new page/tab that gets created later
-            browser.on('targetcreated', async target => {
-                if (target.type() !== 'page') return;
-                try {
-                    // target.page() may be null for a short time; retry briefly
-                    let page = null;
-                    for (let i = 0; i < 10 && !page; i++) {
-                        page = await target.page();
-                        if (!page) await new Promise(r => setTimeout(r, 50));
-                    }
-                    if (page) await setupPage(page);
-                } catch (e) {
-                    // ignore
-                }
-            });
-        }
 
         if (isBrowser) {
-            
+
             return;
         };
 
         if (isCheckPoints) {
             const page = await browser.newPage();
-            await page.goto(`https://rewards.bing.com/`, { waitUntil: 'networkidle2' });
-            const points = await page.$eval(
-                'p.pointsValue',
-                el => el.textContent.trim()
+            await page.goto(`https://rewards.bing.com/dashboard`, { waitUntil: 'networkidle2' });
+            const points = await page.$$eval(
+                'p.text-pageHeader',
+                els => els[1].textContent.trim()
             );
             await browser.close();
             return points;
@@ -169,13 +69,63 @@ export default async (isMobile = true, iterationCount, maxIteration, isBrowser =
             console.log(`\n 🔎 Search No.${initialSearchNo + 1}`);
 
             const page = await browser.newPage();   // open new tab/page
-            if (isMobile) {
-                await setupPage(page);                  // apply your mobile setup
-            }
 
-            const random_word = words[Math.floor(Math.random() * words.length)];
+            const random_word = questions[Math.floor(Math.random() * questions.length)];
 
             await page.goto(`https://www.bing.com/search?q=${random_word}&form=QBLH&sp=-1&lq=0&pq=ssd&sc=12-3&qs=n`, { waitUntil: 'domcontentloaded' });
+
+            const random = (min, max) =>
+                Math.floor(Math.random() * (max - min + 1)) + min;
+
+            const sleep = ms =>
+                new Promise(resolve => setTimeout(resolve, ms));
+
+            const slowScroll = async (duration = 3000) => {
+                const start = Date.now();
+
+                while (Date.now() - start < duration) {
+                    const direction = Math.random() < 0.5 ? 1 : -1;
+                    const distance = random(150, 450);
+
+                    await page.evaluate((distance) => {
+                        window.scrollBy({
+                            top: distance,
+                            behavior: 'smooth'
+                        });
+                    }, direction * distance);
+
+                    await sleep(random(600, 1200));
+                }
+            };
+
+
+            // Find a random search result
+            const links = await page.$$('li.b_algo h2 a');
+
+            if (links.length > 0) {
+                const randomIndex = Math.floor(Math.random() * links.length);
+                const link = links[randomIndex];
+
+                // Slowly scroll around before clicking
+                await slowScroll(random(3000, 5000));
+
+                // Bring selected result into view
+                await link.scrollIntoViewIfNeeded();
+
+                // Wait randomly between 3 and 6 seconds
+                await sleep(random(3000, 6000));
+
+                // Click
+                await link.click({ delay: 100 });
+
+                // Give the new page time to load
+                await sleep(random(3000, 4000));
+
+                // Slowly scroll around on the clicked page
+                await slowScroll(random(3000, 5000));
+
+
+            }
             let random_wait;
             if (ENV === "production") {
                 random_wait = Math.round((Math.random() * (MAX_SEARCH_DELAY_SEC - MIN_SEARCH_DELAY_SEC)) + MIN_SEARCH_DELAY_SEC); // in seconds
@@ -203,7 +153,7 @@ export default async (isMobile = true, iterationCount, maxIteration, isBrowser =
 
         }
         if (iterationCount && iterationCount <= 1) {
-            console.log(`\nPlatform - ${isMobile ? "Mobile" : "Desktop"} Browser\n`);
+            console.log(`\nPlatform - Desktop Browser\n`);
         }
         await new Promise(resolve => setTimeout(resolve, 1000));
 

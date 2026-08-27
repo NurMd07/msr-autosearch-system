@@ -17,7 +17,7 @@ import search from './search.js';
 console.log = logger;
 
 const isBrowser = 'browser' in argv;
-const isMobile = "mobile" in argv;
+
 
 const __dirname = import.meta.dirname;
 const schedulerPath = path.join(__dirname, 'scheduler.js');
@@ -28,14 +28,14 @@ const DEBUG = process.env.DEBUG === 'true' || false;
 
 const logFilePath = path.join(__dirname, "../app.log");
 
-const db = await JSONFilePreset('db.json', { status: {}, schedule: {}, progress1: {}, progress2: {}, pointsHistory: [] });
+const db = await JSONFilePreset('db.json', { status: {}, schedule: {}, progress1: {}, pointsHistory: [] });
 await db.read();
 db.data.pointsHistory ||= [];
 await db.write();
 
 if (isBrowser) {
 
-    const child = spawn('node', [schedulerPath, ...(isBrowser ? ["--browser", isMobile ? "--mobile" : "--desktop"] : [])], { stdio: 'inherit' });
+    const child = spawn('node', [schedulerPath, ...(isBrowser ? ["--browser","--desktop"] : [])], { stdio: 'inherit' });
 
     child.on('exit', (code) => {
         console.log(`scheduler.js exited with code ${code}`);
@@ -177,7 +177,8 @@ if (isBrowser) {
             if (ENV === "production") {
                 try {
                     setInterval(async () => {
-                        const points = await search(false, 1, 1, false, true);
+                        const points = await search(1, 1, false, true);
+                        console.log(`\n💰 Current Points: ${points}`);
                         await db.read();
                         if (db.data.pointsHistory.length >= 7) {
                             db.data.pointsHistory.shift();
@@ -191,6 +192,7 @@ if (isBrowser) {
                 }
             }
         }, ENV === "development" ? 1000 * 60 : initialTimes.next4AM - initialTimes.currentTime);
+  
 
     }
 
