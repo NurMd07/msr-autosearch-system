@@ -33,19 +33,27 @@ app.get('/data', async (req, res) => {
 
 app.post('/data', async (req, res) => {
     await db.read();
+
     if (req.body.status) {
-        db.data.status = req.body.status;
-    } else if (req.body.schedule) {
-        db.data.schedule = req.body.schedule;
+        db.data.status = { ...db.data.status, ...req.body.status };
+    }
+
+    if (req.body.schedule) {
+        db.data.schedule = { ...db.data.schedule, ...req.body.schedule };
         db.data.progress1 = {};
         db.data.progress2 = {};
-    } else if (req.body.progress1) {
-        db.data.progress1 = req.body.progress1;
-    } else if (req.body.progress2) {
-        db.data.progress2 = req.body.progress2;
     }
+
+    if (req.body.progress1) {
+        db.data.progress1 = { ...db.data.progress1, ...req.body.progress1 };
+    }
+
+    if (req.body.progress2) {
+        db.data.progress2 = { ...db.data.progress2, ...req.body.progress2 };
+    }
+
     await db.write();
-    res.json(req.body);
+    res.json(db.data);
 });
 
 app.post('/clear-logs', (req, res) => {
@@ -127,7 +135,7 @@ app.get('/stream-logs', (req, res) => {
     req.on('close', () => {
         clearInterval(heartbeat);
         watcher.close();
-        console.log('Client disconnected');
+      
     });
 });
 app.listen(PORT, () => {

@@ -51,6 +51,21 @@ function timeLeft(targetTime) {
     const diffInHours = target.diff(now, 'hour');
     return diffInHours > 0 ? diffInHours : 0;
 }
+
+const toNumericPoints = (value) => {
+    if (typeof value === 'number') {
+        return Number.isFinite(value) ? value : 0;
+    }
+
+    if (typeof value === 'string') {
+        const cleaned = value.replace(/[^\d.-]/g, '');
+        const numericValue = Number(cleaned);
+        return Number.isFinite(numericValue) ? numericValue : 0;
+    }
+
+    return 0;
+};
+
 const hasData = obj =>
     obj &&
     typeof obj === "object" &&
@@ -69,25 +84,22 @@ async function getData() {
         }
 
         msrId.innerText = `${data.data.id}`;
+        const schedule = data.data.schedule || {};
+
         if (hasData(data.data.progress1)) {
+            randomTime1Platform.innerText = `(PC)`;
+            pcRunning.innerText = data.data.progress1.randomTime1Running ? '✅' : '❌';
+            pcCompleted.innerText = data.data.progress1.randomTime1Completed ? '✅' : '❌';
 
-                randomTime1Platform.innerText = `(PC)`;
-                 pcRunning.innerText = data.data.progress1.randomTime1Running ? '✅' : '❌';
-                    pcCompleted.innerText = data.data.progress1.randomTime1Completed ? '✅' : '❌';
-            
-    
-                pcSchedule.innerText = `${dayjs(data.data.schedule.randomTime1).tz("America/New_York").format('D MMM h:mm A')}`;
-      
-
+            if (schedule.randomTime1) {
+                pcSchedule.innerText = `${dayjs(schedule.randomTime1).tz("America/New_York").format('D MMM h:mm A')}`;
+            }
         } else {
-      
-            if (hasData(data.data.schedule)) {
-             
-                pcSchedule.innerText = `${dayjs(data.data.schedule.randomTime1).tz("America/New_York").format('D MMM h:mm A')}`;
+            if (schedule.randomTime1) {
+                pcSchedule.innerText = `${dayjs(schedule.randomTime1).tz("America/New_York").format('D MMM h:mm A')}`;
             }
             pcRunning.innerText = '➖';
             pcCompleted.innerText = '➖';
-
         }
 
         if (data.data.pointsHistory && data.data.pointsHistory.length > 0) {
@@ -96,18 +108,13 @@ async function getData() {
                 const pointElement = document.createElement('div');
                 pointElement.classList.add('points-history-item', 'flex', 'justify-between', 'w-full');
                 const timestamp = dayjs(entry.timestamp).tz("America/New_York").format('D MMM');
-                const points = entry.points;
-                let pointsDiff;
+                const currentPoints = toNumericPoints(entry.points);
+                const previousPoints = index > 0 ? toNumericPoints(data.data.pointsHistory[index - 1].points) : 0;
+                const pointsDiff = index === 0 ? 0 : currentPoints - previousPoints;
 
-                if (index === 0) {
-                    pointsDiff = 0;
-                } else {
-                    pointsDiff = Number(entry.points.replace(/,/g, '')) - Number(data.data.pointsHistory[index - 1].points.replace(/,/g, ''));
-
-                }
                 pointElement.innerHTML = `
                      <span class="date w-1/2 ">${timestamp}</span>
-                    <span class="points w-1/2 bg-gray-200 p-1 rounded">${points}
+                    <span class="points w-1/2 bg-gray-200 p-1 rounded">${currentPoints.toLocaleString()}
                         <span class="points-diff ${index === 0 ? 'text-gray-500' : pointsDiff > 0 ? 'text-green-600' : 'text-red-600'} ps-2">(${pointsDiff > 0 ? '+' : ''}${pointsDiff})</span>
                     </span>
                 `;
