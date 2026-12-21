@@ -41,15 +41,58 @@ const MAX_POINTS_PER_ITERATION = numberFromEnv('MAX_POINTS_PER_ITERATION', 15);
 const POINTS_PER_SEARCH = numberFromEnv('POINTS_PER_SEARCH', 5);
 const RANDOM_MAX_SEARCHES_OFFSET = numberFromEnv('RANDOM_MAX_SEARCHES_OFFSET', 1);
 const SEARCH_WAIT_SEC_DEV = numberFromEnv('SEARCH_WAIT_SEC_DEV', 1);
+const NAVIGATION_TIMEOUT_MS = numberFromEnv('NAVIGATION_TIMEOUT_MS', 60000);
+const NAVIGATION_RETRY_COUNT = numberFromEnv('NAVIGATION_RETRY_COUNT', 2);
 
 if (MIN_SEARCH_DELAY_SEC > MAX_SEARCH_DELAY_SEC) {
     throw new Error('MIN_SEARCH_DELAY_SEC must be less than or equal to MAX_SEARCH_DELAY_SEC.');
 }
 
 if (MAX_POINTS_PER_ITERATION < POINTS_PER_SEARCH || POINTS_PER_SEARCH <= 0 ||
-    RANDOM_MAX_SEARCHES_OFFSET < 0 || !Number.isInteger(RANDOM_MAX_SEARCHES_OFFSET)) {
-    throw new Error('Search point and offset settings must be positive (offset may be zero).');
+    RANDOM_MAX_SEARCHES_OFFSET < 0 || !Number.isInteger(RANDOM_MAX_SEARCHES_OFFSET) ||
+    !Number.isInteger(NAVIGATION_TIMEOUT_MS) || NAVIGATION_TIMEOUT_MS <= 0 ||
+    !Number.isInteger(NAVIGATION_RETRY_COUNT) || NAVIGATION_RETRY_COUNT < 0) {
+    throw new Error('Search and navigation settings are invalid.');
 }
+
+const sleep = ms =>
+    new Promise(resolve => setTimeout(resolve, ms));
+
+const isTimeoutError = error =>
+    error?.name === 'TimeoutError' ||
+    /timed?\s*out|timeout/i.test(error?.message || '');
+
+const navigateWithRetry = async (browser, url, options = {}) => {
+    let lastError;
+
+    for (let attempt = 0; attempt <= NAVIGATION_RETRY_COUNT; attempt++) {
+        const page = await browser.newPage();
+
+        try {
+            await page.goto(url, {
+                ...options,
+                timeout: NAVIGATION_TIMEOUT_MS
+            });
+            return page;
+        } catch (error) {
+            lastError = error;
+            await page.close().catch(closeError => {
+                console.error(`Failed to close page after navigation error: ${closeError.message}`);
+            });
+
+            if (!isTimeoutError(error) || attempt === NAVIGATION_RETRY_COUNT) {
+                throw error;
+            }
+
+            console.log(
+                `Navigation timed out (attempt ${attempt + 1}/${NAVIGATION_RETRY_COUNT + 1}); retrying...`
+            );
+            await sleep(1000 * (attempt + 1));
+        }
+    }
+
+    throw lastError;
+};
 
 const parsePointsValue = (value) => {
     const match = value.match(/\d[\d,]*/);
@@ -80,8 +123,11 @@ export default async (iterationCount, maxIteration, isBrowser = false, isCheckPo
         }
 
         if (isCheckPoints) {
-            const page = await browser.newPage();
-            await page.goto(`https://rewards.bing.com/dashboard`, { waitUntil: 'networkidle2', timeout: 60000 });
+            const page = await navigateWithRetry(
+                browser,
+                `https://rewards.bing.com/dashboard`,
+                { waitUntil: 'networkidle2' }
+            );
             const pointsText = await page.$$eval(
                 'p.text-pageHeader',
                 els => {
@@ -103,20 +149,19 @@ export default async (iterationCount, maxIteration, isBrowser = false, isCheckPo
 
             console.log(`\n 🔎 Search No.${initialSearchNo + 1}`);
 
-            const page = await browser.newPage();   // open new tab/page
-
             if (questions.length === 0) {
                 throw new Error('No search terms are configured in questions.json.');
             }
 
             const randomWord = questions[Math.floor(Math.random() * questions.length)];
-            await page.goto(`https://www.bing.com/search?q=${encodeURIComponent(randomWord)}&form=QBLH&sp=-1&lq=0&pq=ssd&sc=12-3&qs=n`, { waitUntil: 'domcontentloaded' });
+            const page = await navigateWithRetry(
+                browser,
+                `https://www.bing.com/search?q=${encodeURIComponent(randomWord)}&form=QBLH&sp=-1&lq=0&pq=ssd&sc=12-3&qs=n`,
+                { waitUntil: 'domcontentloaded' }
+            );
 
             const random = (min, max) =>
                 Math.floor(Math.random() * (max - min + 1)) + min;
-
-            const sleep = ms =>
-                new Promise(resolve => setTimeout(resolve, ms));
 
             const slowScroll = async (duration = 3000) => {
                 const start = Date.now();
